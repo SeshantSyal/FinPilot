@@ -1,100 +1,123 @@
 # FinPilot
 
-A financial market intelligence platform built with FastAPI that provides real-time stock prices, historical market data, market summaries, financial news, and market search capabilities through REST APIs.
+FinPilot is a financial market intelligence platform built using FastAPI that provides real-time stock prices, historical market data, market summaries, financial news, and market search capabilities through a unified REST API.
+
+## Features
+
+* Real-time stock price retrieval
+* Historical market data analysis
+* Market index and summary information
+* Financial news aggregation
+* Market movers tracking (top gainers and losers)
+* Stock and market search functionality
+* RESTful API architecture
+* FastAPI-powered backend
+
+## Tech Stack
+
+* Python
+* FastAPI
+* Yahoo Finance (yfinance)
+* Alpha Vantage API
+* SerpAPI
+* Uvicorn
 
 ## Project Structure
 
-```
+```text
 FinPilot/
 ├── api/
-│   ├── stock/                 # Stock-related endpoints
-│   │   ├── __init__.py       # Router configuration
-│   │   ├── price.py          # Real-time price endpoints
-│   │   ├── history.py        # Historical data endpoints
-│   │   ├── market_summary.py # Market overview endpoints
-│   │   └── vantage.py        # Alpha Vantage integration
-│   └── search/               # Search functionality
-│       ├── __init__.py       # Search router configuration
-│       └── search.py         # Search implementation
-├── main.py                   # Application entry point
-├── requirements.txt          # Project dependencies
-├── .env                      # Environment variables
-└── .env.example             # Environment template
+│   ├── search/
+│   │   ├── __init__.py
+│   │   └── search.py
+│   └── stock/
+│       ├── __init__.py
+│       ├── price.py
+│       ├── history.py
+│       ├── market_summary.py
+│       └── vantage.py
+├── main.py
+├── requirements.txt
+├── .env.example
+└── README.md
 ```
 
-## Core Components
+## API Endpoints
 
-### Main Application (main.py)
-- Initializes FastAPI application
-- Configures CORS middleware
-- Mounts all routers
-- Provides API documentation endpoint (/docs)
+### Stock Data
 
-### FinPilot (api/stock/)
-1. **Price Module**
-   - Real-time stock price queries
-   - Current market data
+| Endpoint                    | Description                     |
+| --------------------------- | ------------------------------- |
+| `/api/stock/price`          | Retrieve real-time stock prices |
+| `/api/stock/history`        | Fetch historical stock data     |
+| `/api/stock/market-summary` | Get market overview and indices |
 
-2. **History Module**
-   - Historical stock data
-   - Time series analysis
+### Market Intelligence
 
-3. **Market Summary Module**
-   - Overall market indicators
-   - Market indices
+| Endpoint                           | Description                        |
+| ---------------------------------- | ---------------------------------- |
+| `/api/stock/vantage/news`          | Retrieve stock-related news        |
+| `/api/stock/vantage/market-movers` | View top gainers and losers        |
+| `/api/search`                      | Search market information and news |
 
-4. **Vantage Module**
-   - News sentiment analysis
-   - Market movers (top gainers/losers)
-   - Uses Alpha Vantage API integration
+## Installation
 
-### Search Module (api/search/)
-- General market information search
-- News search functionality
-- Uses SerpAPI for comprehensive results
+### Clone Repository
 
-## API Flow
+```bash
+git clone https://github.com/SeshantSyal/FinPilot.git
+cd FinPilot
+```
 
-1. **Request Flow**
-   ```
-   Client Request → FastAPI Router → Specific Module → External API → Response
-   ```
+### Install Dependencies
 
-2. **Data Flow**
-   - Client makes request to endpoint
-   - Router directs to appropriate handler
-   - Handler processes request and calls external APIs if needed
-   - Data is formatted and returned to client
+```bash
+pip install -r requirements.txt
+```
 
-## Available Endpoints
+### Configure Environment Variables
 
-- `/api/stock/price` - Get real-time stock prices
-- `/api/stock/history` - Fetch historical data
-- `/api/stock/market-summary` - Get market overview
-- `/api/stock/vantage/news` - Get stock-related news
-- `/api/stock/vantage/market-movers` - Get top market movers
-- `/api/search` - General market search functionality
+Create a `.env` file:
 
-## Environment Setup
+```env
+ALPHA_VANTAGE_API_KEY=your_key
+SERPAPI_API_KEY=your_key
+```
 
-1. Copy `.env.example` to `.env`
-2. Add your API keys:
-   - ALPHA_VANTAGE_API_KEY
-   - SERPAPI_API_KEY
+### Run Server
 
-## Running the Application
+```bash
+uvicorn main:app --reload
+```
 
-1. Install dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
+## API Documentation
 
-2. Start the server:
-   ```bash
-   uvicorn main:app --reload
-   ```
+After starting the server, visit:
 
-3. Access the API documentation :
-   ```
-   http://localhost:3000/docs
-   ```
+```text
+http://localhost:8000/docs
+```
+
+FastAPI automatically generates interactive Swagger documentation for testing endpoints.
+
+## Future Improvements
+
+* Technical indicators (RSI, EMA, MACD)
+* Portfolio tracking
+* Watchlist management
+* Stock comparison tools
+* Buy/Hold/Sell signal generation
+* Data caching and performance optimization
+
+## Learning Outcomes
+
+* REST API Development
+* FastAPI Framework
+* Financial Data Aggregation
+* Third-Party API Integration
+* Backend System Design
+* JSON Data Processing
+* Environment-Based Configuration Management
+
+```
+```
