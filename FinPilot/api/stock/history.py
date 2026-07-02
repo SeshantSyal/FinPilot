@@ -28,3 +28,72 @@ async def get_stock_history(
             raise HTTPException(status_code=404, detail=f"No historical data found for {symbol}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch historical data for {symbol}: {str(e)}") 
+    
+@router.get("/full")
+async def get_full_stock_history(
+    symbol: str = Query(..., description="The stock symbol to look up"),
+    period: str = Query("30d", description="Time period for historical data")
+):
+    try:
+        stock = yf.Ticker(symbol)
+        history = stock.history(period=period)
+
+        if history.empty:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No historical data found for {symbol}"
+            )
+
+        data = []
+
+        for index, row in history.iterrows():
+            data.append({
+                "date": str(index.date()),
+                "open": float(row["Open"]),
+                "high": float(row["High"]),
+                "low": float(row["Low"]),
+                "close": float(row["Close"]),
+                "volume": int(row["Volume"])
+            })
+
+        return {
+            "symbol": symbol,
+            "period": period,
+            "records": len(data),
+            "data": data
+        }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to fetch historical data for {symbol}: {str(e)}"
+        )
+@router.get("/stats")
+async def get_stock_stats(
+    symbol: str = Query(..., description="The stock symbol to analyze"),
+    period: str = Query("30d", description="Time period")
+):
+    try:
+        stock = yf.Ticker(symbol)
+        history = stock.history(period=period)
+
+        if history.empty:
+            raise HTTPException(
+                status_code=404,
+                detail=f"No historical data found for {symbol}"
+            )
+
+        return {
+            "symbol": symbol,
+            "period": period,
+            "days_analyzed": len(history),
+            "highest_close": round(float(history["Close"].max()), 2),
+            "lowest_close": round(float(history["Close"].min()), 2),
+            "average_close": round(float(history["Close"].mean()), 2)
+    }
+
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"Failed to calculate statistics for {symbol}: {str(e)}"
+    )        
