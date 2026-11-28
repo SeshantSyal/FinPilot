@@ -23,13 +23,22 @@ async def get_stock_news(
         if topics:
             params["topics"] = topics
 
-        response = requests.get("https://www.alphavantage.co/query", params=params)
+        response = requests.get(
+            "https://www.alphavantage.co/query",
+            params=params,
+            timeout=(3, 10),
+        )
         data = response.json()
         
         if "feed" not in data:
             raise HTTPException(status_code=500, detail="Invalid response from Alpha Vantage API")
             
         return data
+    except requests.Timeout:
+        raise HTTPException(
+            status_code=504,
+            detail="Alpha Vantage took too long to respond. Please try again.",
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch news data: {str(e)}")
 
@@ -42,12 +51,21 @@ async def get_market_movers():
             "apikey": ALPHA_VANTAGE_API_KEY
         }
         
-        response = requests.get("https://www.alphavantage.co/query", params=params)
+        response = requests.get(
+            "https://www.alphavantage.co/query",
+            params=params,
+            timeout=(3, 10),
+        )
         data = response.json()
         
         if "top_gainers" not in data or "top_losers" not in data:
             raise HTTPException(status_code=500, detail="Invalid response from Alpha Vantage API")
             
         return data
+    except requests.Timeout:
+        raise HTTPException(
+            status_code=504,
+            detail="Alpha Vantage took too long to respond. Please try again.",
+        )
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch market movers: {str(e)}")
