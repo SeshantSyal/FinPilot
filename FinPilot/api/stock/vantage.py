@@ -1,5 +1,7 @@
+from threading import Lock
+from time import monotonic
 from typing import Literal
-from fastapi import APIRouter, Query, HTTPException
+from fastapi import APIRouter, Query, HTTPException, Response
 import requests
 import os
 
@@ -43,12 +45,19 @@ async def get_stock_news(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to fetch news data: {str(e)}")
 
-@router.get("/market-movers")
-async def get_market_movers(
-    group: Literal["gainers", "losers", "active"] | None = Query(default=None),
-    limit: int | None = Query(default=None, ge=1, le=20),
-):
-    """Get market movers, optionally filtered by group and number of stocks."""
+
+MARKET_MOVERS_TTL_SECONDS = 300
+GROUP_KEYS = {
+    "gainers": "top_gainers",
+    "losers": "top_losers",
+    "active": "most_actively_traded",
+}
+_cached_movers = None
+_expires_at = 0.0
+_cache_lock = Lock()
+
+
+def _fetch_market_movers():
     params = {
         "function": "TOP_GAINERS_LOSERS",
         "apikey": ALPHA_VANTAGE_API_KEY,
@@ -73,22 +82,44 @@ async def get_market_movers(
             detail="Could not read the market movers response from Alpha Vantage.",
         )
 
-    if not isinstance(data, dict) or "top_gainers" not in data or "top_losers" not in data:
+    if not isinstance(data, dict) or not all(
+        isinstance(data.get(key), list) for key in GROUP_KEYS.values()
+    ):
         raise HTTPException(
             status_code=502,
             detail="Alpha Vantage did not return the expected market movers data.",
         )
 
+    return data
+
+
+def _read_market_movers():
+    global _cached_movers, _expires_at
+
+    with _cache_lock:
+        if _cached_movers is not None and monotonic() < _expires_at:
+            return _cached_movers, "HIT"
+
+        data = _fetch_market_movers()
+        _cached_movers = data
+        _expires_at = monotonic() + MARKET_MOVERS_TTL_SECONDS
+        return data, "MISS"
+
+
+@router.get("/market-movers")
+def get_market_movers(
+    response: Response,
+    group: Literal["gainers", "losers", "active"] | None = Query(default=None),
+    limit: int | None = Query(default=None, ge=1, le=20),
+):
+    """Get market movers, optionally filtered by group and number of stocks."""
+    data, cache_status = _read_market_movers()
+    response.headers["X-Cache"] = cache_status
+
     if group is None and limit is None:
         return data
 
-    group_keys = {
-        "gainers": "top_gainers",
-        "losers": "top_losers",
-        "active": "most_actively_traded",
-    }
-
-    selected_keys = [group_keys[group]] if group else group_keys.values()
+    selected_keys = [GROUP_KEYS[group]] if group else GROUP_KEYS.values()
     result = {}
 
     if "last_updated" in data:
