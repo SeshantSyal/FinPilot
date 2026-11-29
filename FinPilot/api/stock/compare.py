@@ -1,7 +1,7 @@
 from math import isfinite
 from typing import Literal
 
-import yfinance as yf
+from api.yahoo import stock_history
 from fastapi import APIRouter, HTTPException, Query
 
 router = APIRouter()
@@ -26,18 +26,7 @@ def compare_stocks(
     prices_by_symbol = {}
 
     for ticker in tickers:
-        try:
-            history = yf.Ticker(ticker).history(
-                period=period,
-                interval="1d",
-                auto_adjust=True,
-                timeout=10,
-            )
-        except Exception:
-            raise HTTPException(502, f"Could not fetch history for {ticker}.")
-
-        if history.empty:
-            raise HTTPException(404, f"No price history available for {ticker}.")
+        history = stock_history(ticker, period, ("Close",), interval="1d", auto_adjust=True)
 
         prices_by_symbol[ticker] = {
             timestamp.date(): float(close)

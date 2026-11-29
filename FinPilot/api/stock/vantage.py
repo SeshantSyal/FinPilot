@@ -2,56 +2,28 @@ from threading import Lock
 from time import monotonic
 from typing import Literal
 from fastapi import APIRouter, Query, HTTPException, Response
-import requests
-import os
+from api.providers import alpha_data
 
 router = APIRouter()
 
 
-def _require_alpha_vantage_key() -> str:
-    key = os.getenv("ALPHA_VANTAGE_API_KEY", "").strip()
-    if not key or key == "your_alphavantage_api_key":
-        raise HTTPException(status_code=503, detail="Alpha Vantage is not configured.")
-    return key
-
-
 @router.get("/news")
-async def get_stock_news(
+def get_stock_news(
     tickers: str = Query(None, description="Comma-separated stock symbols"),
     topics: str = Query(None, description="Comma-separated news topics"),
     limit: int = Query(5, description="Number of news items to return")
 ):
     """Get news sentiment for stocks"""
-    key = _require_alpha_vantage_key()
-    try:
-        params = {
-            "function": "NEWS_SENTIMENT",
-            "apikey": key,
-            "limit": limit
-        }
-        if tickers:
-            params["tickers"] = tickers
-        if topics:
-            params["topics"] = topics
-
-        response = requests.get(
-            "https://www.alphavantage.co/query",
-            params=params,
-            timeout=(3, 10),
-        )
-        data = response.json()
-        
-        if "feed" not in data:
-            raise HTTPException(status_code=500, detail="Invalid response from Alpha Vantage API")
-            
-        return data
-    except requests.Timeout:
-        raise HTTPException(
-            status_code=504,
-            detail="Alpha Vantage took too long to respond. Please try again.",
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch news data: {str(e)}")
+    params = {"limit": limit}
+    if tickers:
+        params["tickers"] = tickers
+    if topics:
+        params["topics"] = topics
+    data = alpha_data("NEWS_SENTIMENT", **params)
+    feed = data.get("feed")
+    if not isinstance(feed, list) or not all(isinstance(item, dict) for item in feed):
+        raise HTTPException(502, "Alpha Vantage returned invalid news data.")
+    return data
 
 
 MARKET_MOVERS_TTL_SECONDS = 300
@@ -66,33 +38,10 @@ _cache_lock = Lock()
 
 
 def _fetch_market_movers():
-    key = _require_alpha_vantage_key()
-    params = {
-        "function": "TOP_GAINERS_LOSERS",
-        "apikey": key,
-    }
-
-    try:
-        response = requests.get(
-            "https://www.alphavantage.co/query",
-            params=params,
-            timeout=(3, 10),
-        )
-        response.raise_for_status()
-        data = response.json()
-    except requests.Timeout:
-        raise HTTPException(
-            status_code=504,
-            detail="Alpha Vantage took too long to respond. Please try again.",
-        )
-    except (requests.RequestException, ValueError):
-        raise HTTPException(
-            status_code=502,
-            detail="Could not read the market movers response from Alpha Vantage.",
-        )
-
-    if not isinstance(data, dict) or not all(
-        isinstance(data.get(key), list) for key in GROUP_KEYS.values()
+    data = alpha_data("TOP_GAINERS_LOSERS")
+    if not all(
+        isinstance(data.get(key), list) and all(isinstance(row, dict) for row in data[key])
+        for key in GROUP_KEYS.values()
     ):
         raise HTTPException(
             status_code=502,
