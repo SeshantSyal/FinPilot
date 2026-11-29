@@ -6,7 +6,14 @@ import requests
 import os
 
 router = APIRouter()
-ALPHA_VANTAGE_API_KEY = os.getenv("ALPHA_VANTAGE_API_KEY")
+
+
+def _require_alpha_vantage_key() -> str:
+    key = os.getenv("ALPHA_VANTAGE_API_KEY", "").strip()
+    if not key or key == "your_alphavantage_api_key":
+        raise HTTPException(status_code=503, detail="Alpha Vantage is not configured.")
+    return key
+
 
 @router.get("/news")
 async def get_stock_news(
@@ -15,10 +22,11 @@ async def get_stock_news(
     limit: int = Query(5, description="Number of news items to return")
 ):
     """Get news sentiment for stocks"""
+    key = _require_alpha_vantage_key()
     try:
         params = {
             "function": "NEWS_SENTIMENT",
-            "apikey": ALPHA_VANTAGE_API_KEY,
+            "apikey": key,
             "limit": limit
         }
         if tickers:
@@ -58,9 +66,10 @@ _cache_lock = Lock()
 
 
 def _fetch_market_movers():
+    key = _require_alpha_vantage_key()
     params = {
         "function": "TOP_GAINERS_LOSERS",
-        "apikey": ALPHA_VANTAGE_API_KEY,
+        "apikey": key,
     }
 
     try:
