@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FinPilot API docs</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui.css">
+</head>
+<body>
+  <div id="swagger-ui"></div>
+  <script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5.36.0/swagger-ui-bundle.js"></script>
+  <script>
+    function chartPreviewPlugin() {
+      return {
+        wrapComponents: {
+          responseBody: (Original, system) => {
+            const React = system.React;
+            const h = React.createElement;
+            function Chart({content, url}) {
+              const [src, setSrc] = React.useState(null);
+              React.useEffect(() => {
+                const blob = new Blob([content], {type: "image/svg+xml"});
+                const objectUrl = URL.createObjectURL(blob);
+                setSrc(objectUrl);
+                return () => URL.revokeObjectURL(objectUrl);
+              }, [content]);
+              return h("div", null,
+                h("h5", null, "Response body"),
+                src && h("img", {src, alt: "Daily closing price chart",
+                  style: {display: "block", width: "100%", maxWidth: "800px"}}),
+                h("a", {href: url, target: "_blank", rel: "noopener noreferrer"}, "Open chart")
+              );
+            }
+            return function ResponseBody(props) {
+              const url = new URL(props.url || "", location.href);
+              if (url.origin === location.origin && url.pathname.endsWith("/api/stock/chart")
+                  && props.contentType?.split(";")[0].trim() === "image/svg+xml") {
+                return h(Chart, {content: props.content, url: url.href});
+              }
+              return h(Original, props);
+            };
+          }
+        }
+      };
+    }
+    SwaggerUIBundle({
+      url: "openapi.json",
+      dom_id: "#swagger-ui",
+      deepLinking: true,
+      plugins: [chartPreviewPlugin],
+      presets: [SwaggerUIBundle.presets.apis, SwaggerUIBundle.SwaggerUIStandalonePreset]
+    });
+  </script>
+</body>
+</html>

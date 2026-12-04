@@ -1,9 +1,18 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from api.stock import router as stock_router
 from api.search import router as search_router   
 
-app = FastAPI(title="Stock Market API")
+app = FastAPI(title="Stock Market API", docs_url=None)
+
+
+@app.get("/docs", include_in_schema=False)
+def swagger_docs():
+    return FileResponse(Path(__file__).with_name("swagger.html"), media_type="text/html")
+
 
 app.add_middleware(
     CORSMiddleware,
