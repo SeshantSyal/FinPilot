@@ -3,12 +3,12 @@ from contextlib import closing, contextmanager
 import os
 from pathlib import Path
 import sqlite3
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, HTTPException, Response
 from pydantic import BaseModel, StringConstraints
 
-from api.yahoo import stock_info
+from api.yahoo import stock_history, stock_info
 
 router = APIRouter(prefix="/api/watchlists", tags=["Watchlists"])
 DEFAULT_DB = Path(__file__).resolve().parents[1] / "var" / "watchlists.sqlite3"
@@ -123,3 +123,56 @@ def watchlist_quotes(watchlist_id: int):
         except HTTPException as exc:
             quotes.append({"symbol": symbol, "error": {"status": exc.status_code, "detail": exc.detail}})
     return {"id": watchlist.id, "name": watchlist.name, "quotes": quotes}
+
+
+@router.get("/{watchlist_id}/performance")
+def watchlist_performance(watchlist_id: int, period: Literal["5d", "1mo", "6mo", "1y"] = "1mo"):
+    """Rank adjusted close-to-close returns. Highs and lows use Yahoo's daily High and Low."""
+    watchlist = get_watchlist(watchlist_id)
+    if len(watchlist.symbols) < 2:
+        raise HTTPException(422, "Add at least two symbols to compare performance.")
+
+    histories = {}
+    errors = []
+    for symbol in watchlist.symbols:
+        try:
+            frame = stock_history(symbol, period, ("Adj Close", "High", "Low"),
+                                  interval="1d", auto_adjust=False)
+            daily = frame.loc[frame["Adj Close"] > 0].copy()
+            daily.index = daily.index.date
+            if daily.index.has_duplicates:
+                raise HTTPException(502, "Yahoo Finance returned duplicate trading dates.")
+            if len(daily) < 2:
+                raise HTTPException(422, "Fewer than two usable trading dates.")
+            histories[symbol] = daily.sort_index()
+        except HTTPException as exc:
+            errors.append({"symbol": symbol, "status": exc.status_code, "detail": exc.detail})
+
+    result = {"id": watchlist.id, "name": watchlist.name, "period": period,
+              "start_date": None, "end_date": None, "best_performers": [], "stocks": [], "errors": errors}
+    if not histories:
+        return result
+
+    dates = set.intersection(*(set(frame.index) for frame in histories.values()))
+    if len(dates) < 2:
+        raise HTTPException(422, "The available stocks have fewer than two shared trading dates.")
+    start, end = min(dates), max(dates)
+    result.update(start_date=start, end_date=end)
+    stocks = result["stocks"]
+    for symbol, history in histories.items():
+        window = history.loc[start:end]
+        first, last = float(window["Adj Close"].iloc[0]), float(window["Adj Close"].iloc[-1])
+        stocks.append({
+            "symbol": symbol,
+            "start_adjusted_close": round(first, 4),
+            "end_adjusted_close": round(last, 4),
+            "return_pct": round((last / first - 1) * 100, 2),
+            "high": float(window["High"].max()),
+            "high_date": window["High"].idxmax(),
+            "low": float(window["Low"].min()),
+            "low_date": window["Low"].idxmin(),
+        })
+    stocks.sort(key=lambda stock: (-stock["return_pct"], stock["symbol"]))
+    if len(stocks) >= 2:
+        result["best_performers"] = [s["symbol"] for s in stocks if s["return_pct"] == stocks[0]["return_pct"]]
+    return result

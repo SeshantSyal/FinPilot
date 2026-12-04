@@ -63,7 +63,16 @@ Use the returned ID in the routes below. Symbols are stored in uppercase and sor
 | GET | `/api/watchlists/{id}` | Read a list and its symbols |
 | PUT / DELETE | `/api/watchlists/{id}/symbols/{symbol}` | Add or remove a symbol |
 | GET | `/api/watchlists/{id}/quotes` | Fetch available prices and individual lookup errors |
+| GET | `/api/watchlists/{id}/performance?period=1mo` | Compare percentage returns, daily highs and lows |
 | DELETE | `/api/watchlists/{id}` | Delete the list and its memberships |
+
+Choose `5d`, `1mo` (default), `6mo`, or `1y` for performance. Add at least two symbols.
+Returns compare the first and last shared trading dates using adjusted closes in each
+stock’s own currency. Highs and lows use Yahoo’s daily High and Low over that span,
+including sessions when another exchange was closed. Dates are local trading dates.
+The highest return wins, even if all stocks lost value. Equal returns to two decimal
+places share first place. Failed lookups appear in `errors`. A winner requires at
+least two comparable stocks. Check the returned dates for the actual comparison window.
 
 The default database is `var/watchlists.sqlite3` beside `main.py`. To use another location,
 set `FINPILOT_DB_PATH` to a writable persistent file path before starting the server.
