@@ -52,6 +52,25 @@ FinPilot/
 | `/api/stock/history`        | Fetch historical stock data     |
 | `/api/stock/market-summary` | Get market overview and indices |
 
+### Saved watchlists
+
+In `/docs`, create a list with `POST /api/watchlists` and the body `{"name": "Tech"}`.
+Use the returned ID in the routes below. Symbols are stored in uppercase and sorted alphabetically.
+
+| Method | Route | Action |
+| --- | --- | --- |
+| GET | `/api/watchlists` | List saved names and IDs |
+| GET | `/api/watchlists/{id}` | Read a list and its symbols |
+| PUT / DELETE | `/api/watchlists/{id}/symbols/{symbol}` | Add or remove a symbol |
+| GET | `/api/watchlists/{id}/quotes` | Fetch available prices and individual lookup errors |
+| DELETE | `/api/watchlists/{id}` | Delete the list and its memberships |
+
+The default database is `var/watchlists.sqlite3` beside `main.py`. To use another location,
+set `FINPILOT_DB_PATH` to a writable persistent file path before starting the server.
+Lists are shared across clients. Run locally for personal use. Hosting this feature requires
+persistent storage shared by the processes serving these routes. A temporary serverless
+filesystem cannot keep lists across instances.
+
 ### Market Intelligence
 
 | Endpoint                           | Description                        |

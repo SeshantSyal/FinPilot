@@ -3,6 +3,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
+from api.watchlists import router as watchlist_router
 from api.stock import router as stock_router
 from api.search import router as search_router   
 
@@ -23,6 +24,7 @@ app.add_middleware(
 )
 
 # Include routers with single prefix definition
+app.include_router(watchlist_router)
 app.include_router(stock_router, prefix="/api/stock")
 app.include_router(search_router, prefix="/api")
 
@@ -32,6 +34,7 @@ async def root():
         "message": "Stock Market API is running",
         "docs_url": "/docs",
         "endpoints": {
+            "watchlists": "/api/watchlists",
             "price": "/api/stock/price",
             "history": "/api/stock/history",
             "market_summary": "/api/stock/market-summary",
